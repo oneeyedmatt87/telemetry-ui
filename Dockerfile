@@ -9,4 +9,5 @@ RUN npm run build
 
 FROM nginx:stable-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY telemetry-proxy.conf /etc/nginx/telemetry-proxy.conf
 COPY --from=build /app/dist /usr/share/nginx/html

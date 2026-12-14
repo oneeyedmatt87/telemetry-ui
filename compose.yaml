@@ -1,8 +1,23 @@
-name: orbit-telemetry
+name: orbit-telemetry-mvp2
+
+x-backend: &backend
+  image: orbit-telemetry-mvp2-api
+  build:
+    context: "${TELEMETRY_SERVICE_DIR:-../telemetry-service}"
+  restart: unless-stopped
+
+x-backend-env: &backend-env
+  RABBITMQ_HOST: "${RABBITMQ_HOST:-rabbitmq}"
+  RABBITMQ_USER: "${RABBITMQ_USER:-telemetry}"
+  RABBITMQ_PASSWORD: "${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}"
+  IOTDB_NODES: "${IOTDB_NODES:-iotdb:6667}"
+  IOTDB_USER: "${IOTDB_USER:-root}"
+  IOTDB_PASSWORD: "${IOTDB_PASSWORD:-root}"
 
 services:
   dashboard:
     build: .
+    restart: unless-stopped
     ports:
       - "127.0.0.1:${DASHBOARD_PORT:-8080}:80"
     depends_on:
@@ -11,41 +26,66 @@ services:
         restart: true
 
   api:
-    image: orbit-telemetry-api
-    build: &api-build
-      context: "${TELEMETRY_SERVICE_DIR:-../telemetry-service}"
+    <<: *backend
     environment:
-      TELEMETRY_SNAPSHOT_PATH: /data/store/telemetry.db
-      TELEMETRY_SAMPLE_PATH: "${TELEMETRY_SAMPLE_PATH:-}"
+      <<: *backend-env
+      TELEMETRY_CATALOG: /config/mnemonics.json
+      TELEMETRY_SECURE_COOKIE: "${TELEMETRY_SECURE_COOKIE:-0}"
       UVICORN_ROOT_PATH: /api
     volumes:
-      - telemetry-data:/data
+      - auth:/auth
+      - "${TELEMETRY_CATALOG_FILE:-${TELEMETRY_SERVICE_DIR:-../telemetry-service}/telemetry/mvp2/mnemonics.json}:/config/mnemonics.json:ro"
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/telemetry?limit=1', timeout=2).close()"]
-      interval: 3s
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+      interval: 5s
       timeout: 3s
-      start_period: 5s
-      retries: 10
-    stop_grace_period: 30s
+      retries: 12
 
-  generate-sample:
-    image: orbit-telemetry-api
-    build: *api-build
-    profiles: [tools]
+  worker:
+    <<: *backend
+    environment: *backend-env
+    command: ["python", "-m", "telemetry.mvp2.queue"]
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      iotdb:
+        condition: service_started
+
+  rabbitmq:
+    image: rabbitmq:4.1
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: "${RABBITMQ_USER:-telemetry}"
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}"
     volumes:
-      - telemetry-data:/data
-    command:
-      - python
-      - -m
-      - scripts.seed_telemetry
-      - --output
-      - /data/store/telemetry-80k.jsonl
-      - --count
-      - "80000"
-      - --satellites
-      - "8"
-      - --span-days
-      - "91"
+      - rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  iotdb:
+    image: apache/iotdb:2.0.11-standalone
+    hostname: iotdb
+    restart: unless-stopped
+    environment:
+      cn_internal_address: iotdb
+      cn_seed_config_node: iotdb:10710
+      dn_internal_address: iotdb
+      dn_seed_config_node: iotdb:10710
+      dn_rpc_address: 0.0.0.0
+      timestamp_precision: ms
+      wal_mode: SYNC
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - iotdb:/iotdb/data
 
 volumes:
-  telemetry-data:
+  auth:
+  rabbitmq:
+  iotdb:
