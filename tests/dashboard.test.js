@@ -204,12 +204,15 @@ describe('telemetry dashboard', () => {
     mount(App)
     await vi.waitFor(() => expect(rowIds()).toHaveLength(50))
     expect(root.textContent).toContain('Page 1 of 3')
+    const displayedRange = () => root.querySelector('.display-range').textContent.trim().replace(/\s+/g, ' ')
+    expect(displayedRange()).toBe('Showing 1–50 of 101 records')
     expect(root.querySelector('[aria-label="First page"]').disabled).toBe(true)
     expect(list).not.toHaveBeenCalled()
 
     root.querySelector('[aria-label="Last page"]').click()
     await vi.waitFor(() => expect(rowIds()).toEqual(['NOVA-03']))
     expect(root.textContent).toContain('Page 3 of 3')
+    expect(displayedRange()).toBe('Showing 101 of 101 records')
     expect(root.querySelector('[aria-label="Last page"]').disabled).toBe(true)
     expect(page.mock.calls[1][0]).toMatchObject({
       limit: 50, offset: 100, asOfId: 101,
@@ -221,12 +224,19 @@ describe('telemetry dashboard', () => {
     root.querySelector('[aria-label="First page"]').click()
     await vi.waitFor(() => expect(root.textContent).toContain('Page 1 of 3'))
     expect(page.mock.calls[2][0]).toMatchObject({ offset: 0, asOfId: 101 })
-    root.querySelector('[aria-label="Next page"]').click()
+    const jump = root.querySelector('.page-jump')
+    change('#page-number', '4')
+    jump.dispatchEvent(new Event('submit', { cancelable: true }))
+    expect(page).toHaveBeenCalledTimes(3)
+    change('#page-number', '2')
+    jump.querySelector('button').click()
     await vi.waitFor(() => expect(root.textContent).toContain('Page 2 of 3'))
     expect(page.mock.calls[3][0]).toMatchObject({ offset: 50, asOfId: 101 })
+    expect(displayedRange()).toBe('Showing 51–100 of 101 records')
 
     change('#satellite-filter', 'atlas')
     await vi.waitFor(() => expect(rowIds()).toEqual(['ATLAS-01']))
+    expect(displayedRange()).toBe('Showing 1 of 1 record')
     expect(page.mock.calls[4][0]).toMatchObject({ filters: { satellite: 'atlas' }, offset: 0, asOfId: 101 })
   })
 

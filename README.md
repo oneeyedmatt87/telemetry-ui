@@ -23,9 +23,21 @@ On Linux, if Docker reports permission denied for `/var/run/docker.sock`, use `s
 
 Open the [dashboard](http://127.0.0.1:8080) or [API docs](http://127.0.0.1:8080/api/docs). The build reads the Dockerfile and source from each checkout. If the backend checkout is elsewhere, set `TELEMETRY_SERVICE_DIR` to its path in a local `.env` file. Set `DASHBOARD_PORT=8081` in the same file if port 8080 is in use.
 
-On the first start with a new data volume, the API loads 100,000 sample readings from eight satellites over a three-month span. It shifts the timestamps together so the most recent reading lands at startup. To start an empty instance, set `TELEMETRY_SAMPLE_PATH=` in `.env` before first startup.
+A new data volume starts empty. Press Ctrl+C or run `docker compose stop` and wait for a clean shutdown. The API saves a SQLite snapshot to the `telemetry-data` volume and restores it on startup. A forced shutdown can lose readings added since the last snapshot.
 
-Press Ctrl+C or run `docker compose stop` and wait for a clean shutdown. The API saves a SQLite snapshot to the `telemetry-data` volume and restores it in preference to the sample on startup. A forced shutdown can lose readings added since the last snapshot.
+### Generate an optional Compose sample
+
+```bash
+docker compose run --build --rm generate-sample
+```
+
+This generates 80,000 readings from eight satellites over 91 days in the Compose data volume. To load them on a startup without a snapshot, add the following to `.env` before running `docker compose up --build`.
+
+```dotenv
+TELEMETRY_SAMPLE_PATH=/data/store/telemetry-80k.jsonl
+```
+
+The API shifts the sample timestamps so the most recent reading lands at startup. An existing snapshot takes precedence. The generator exits with an error if the output path already exists.
 
 ### Generate a 30-day telemetry file
 
@@ -67,7 +79,7 @@ The Vite development and preview servers forward `/api` requests to the target.
 
 - Satellite ID search matches case-insensitive substrings. The Satellite IDs and Health statuses menus accept one or more selections. A record must match any selected ID and any selected health status, as well as the search text. Empty selections include all values, and health status matching is case-insensitive.
 - The UTC time range defaults to the past seven days. Choose a preset in the Span dropdown to fill the visible Start and Stop fields relative to now. Edit either field directly or open **Select datetime span**, choose a date, then choose a two-hour UTC shortcut or set the time manually. Setting the Stop time applies the completed range. Refresh advances a relative span and preserves a custom range. **Clear filters** restores the default span. Stop includes the full selected second.
-- The table displays 50 records per page and offers first, previous, next, and last page controls. The companion service uses `GET /telemetry/dashboard` to filter and sort all records before returning a page, the full set of filter values, and the record counts. Pages use the same upper record ID until you select **Refresh**, choose a relative span, or add a record. Mock mode and servers that only implement the original endpoints page locally.
+- The table displays 50 records per page. The bottom left shows the visible row range and total matches. Use the arrows or enter a page number and select **Go** at the bottom right. The companion service uses `GET /telemetry/dashboard` to filter and sort all records before returning a page, the full set of filter values, and the record counts. Pages use the same upper record ID until you select **Refresh**, choose a relative span, or add a record. Mock mode and servers that only implement the original endpoints page locally.
 - Timestamps are entered and displayed in UTC with millisecond precision in the table. The form sends ISO 8601 timestamps and requires positive, finite altitude in kilometers and velocity in kilometers per second. The form suggests Healthy, Warning, and Critical and accepts other nonempty statuses.
 - The table initially shows the newest records first. Timestamp, altitude, and velocity column controls toggle ascending and descending order. At narrow widths, rows stack vertically and the sorting controls sit above them.
 - Delete requests require confirmation. The dashboard surfaces request errors and offers retry for list failures.

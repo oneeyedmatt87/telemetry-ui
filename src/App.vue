@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
 import {
   AlertCircle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Database, ListFilter, LoaderCircle,
   Plus, RefreshCw, Search, Trash2, X,
@@ -16,7 +16,7 @@ import { useTelemetryRecords } from './useTelemetryRecords.js'
 
 const {
   entries, serverPage, filters, sort, availableSatelliteIds, satelliteOptions, statusOptions,
-  loading, loaded, loadError, filtered, displayed, matched, total,
+  loading, loaded, loadError, filtered, displayed, firstDisplayed, lastDisplayed, matched, total,
   pageNumber, pageCount, loadEntries, retryLoad, changePage,
   range, timeSpan, rangeEdited, rangeError, editTimeRange, setTimeRange, selectTimeSpan, refreshEntries, resetTimeRange,
 } = useTelemetryRecords()
@@ -28,6 +28,17 @@ const mutationError = ref('')
 const saving = ref(false)
 const addButton = ref(null)
 const tableHeading = ref(null)
+const pageInput = ref(pageNumber.value)
+const countFormat = new Intl.NumberFormat('en-US')
+
+watch([pageNumber, pageCount], ([number]) => { pageInput.value = number })
+
+async function jumpToPage() {
+  const number = pageInput.value
+  if (loading.value || saving.value || !Number.isInteger(number) || number < 1 || number > pageCount.value) return
+  if (number !== pageNumber.value) await changePage(number)
+  pageInput.value = pageNumber.value
+}
 
 function clearFilters() {
   filters.satellite = ''
@@ -197,17 +208,29 @@ onMounted(loadEntries)
           <span>{{ total > 0 ? 'Try a different time range, satellite ID, or health status.' : 'Use Add entry to create the first record.' }}</span>
         </div>
         <div class="panel-footer">
-          <span aria-live="polite">{{ matched }} {{ matched === 1 ? 'record' : 'records' }}<span v-if="filtered || matched !== total"> of {{ total }}</span></span>
+          <span class="display-range" aria-live="polite">
+            Showing {{ countFormat.format(firstDisplayed) }}<template v-if="firstDisplayed !== lastDisplayed">–{{ countFormat.format(lastDisplayed) }}</template>
+            of {{ countFormat.format(matched) }} {{ matched === 1 ? 'record' : 'records' }}
+          </span>
           <nav v-if="pageCount > 1" class="pagination" aria-label="Telemetry pages">
-            <button type="button" class="icon-button" aria-label="First page" :disabled="pageNumber === 1 || loading || saving"
-              @click="changePage(1)"><ChevronsLeft :size="17" aria-hidden="true" /></button>
-            <button type="button" class="icon-button" aria-label="Previous page" :disabled="pageNumber === 1 || loading || saving"
-              @click="changePage(pageNumber - 1)"><ChevronLeft :size="17" aria-hidden="true" /></button>
-            <span aria-live="polite">Page {{ pageNumber }} of {{ pageCount }}</span>
-            <button type="button" class="icon-button" aria-label="Next page" :disabled="pageNumber === pageCount || loading || saving"
-              @click="changePage(pageNumber + 1)"><ChevronRight :size="17" aria-hidden="true" /></button>
-            <button type="button" class="icon-button" aria-label="Last page" :disabled="pageNumber === pageCount || loading || saving"
-              @click="changePage(pageCount)"><ChevronsRight :size="17" aria-hidden="true" /></button>
+            <div class="page-arrows">
+              <button type="button" class="icon-button" aria-label="First page" :disabled="pageNumber === 1 || loading || saving"
+                @click="changePage(1)"><ChevronsLeft :size="17" aria-hidden="true" /></button>
+              <button type="button" class="icon-button" aria-label="Previous page" :disabled="pageNumber === 1 || loading || saving"
+                @click="changePage(pageNumber - 1)"><ChevronLeft :size="17" aria-hidden="true" /></button>
+              <button type="button" class="icon-button" aria-label="Next page" :disabled="pageNumber === pageCount || loading || saving"
+                @click="changePage(pageNumber + 1)"><ChevronRight :size="17" aria-hidden="true" /></button>
+              <button type="button" class="icon-button" aria-label="Last page" :disabled="pageNumber === pageCount || loading || saving"
+                @click="changePage(pageCount)"><ChevronsRight :size="17" aria-hidden="true" /></button>
+            </div>
+            <span class="sr-only" aria-live="polite">Page {{ pageNumber }} of {{ pageCount }}</span>
+            <form class="page-jump" @submit.prevent="jumpToPage">
+              <label for="page-number">Page</label>
+              <input id="page-number" v-model.number="pageInput" type="number" inputmode="numeric" min="1"
+                :max="pageCount" step="1" required aria-describedby="page-limit" :disabled="loading || saving" />
+              <span id="page-limit">of {{ countFormat.format(pageCount) }}</span>
+              <button type="submit" class="button secondary" :disabled="loading || saving">Go</button>
+            </form>
           </nav>
         </div>
       </template>

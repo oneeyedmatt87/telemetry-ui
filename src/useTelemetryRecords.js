@@ -32,11 +32,14 @@ export function useTelemetryRecords() {
   const total = computed(() => serverPage.value?.total ?? entries.value.length)
   const pageCount = computed(() => Math.max(1, Math.ceil(matched.value / pageSize)))
   const pageNumber = computed(() => 1 + Math.min(pageCount.value - 1, Math.floor(offset.value / pageSize)))
+  const pageOffset = computed(() => (pageNumber.value - 1) * pageSize)
   const displayed = computed(() => {
     if (serverPage.value) return serverPage.value.records
-    const start = (pageNumber.value - 1) * pageSize
+    const start = pageOffset.value
     return localMatches.value.slice(start, start + pageSize)
   })
+  const firstDisplayed = computed(() => displayed.value.length ? pageOffset.value + 1 : 0)
+  const lastDisplayed = computed(() => displayed.value.length ? pageOffset.value + displayed.value.length : 0)
   const availableSatelliteIds = computed(() => serverPage.value?.satelliteIds
     ?? [...new Set(entries.value.map((entry) => entry.satelliteId))])
   const satelliteOptions = computed(() => [
@@ -89,7 +92,7 @@ export function useTelemetryRecords() {
   function changePage(number) {
     const targetOffset = (number - 1) * pageSize
     if (local) offset.value = targetOffset
-    else loadEntries({ targetOffset })
+    else return loadEntries({ targetOffset })
   }
 
   function retryLoad() {
@@ -150,7 +153,7 @@ export function useTelemetryRecords() {
 
   return {
     entries, serverPage, filters, sort, availableSatelliteIds, satelliteOptions, statusOptions,
-    loading, loaded, loadError, filtered, displayed, matched, total,
+    loading, loaded, loadError, filtered, displayed, firstDisplayed, lastDisplayed, matched, total,
     pageNumber, pageCount, loadEntries, retryLoad, changePage,
     range, timeSpan, rangeEdited, rangeError, editTimeRange, setTimeRange, selectTimeSpan, refreshEntries, resetTimeRange,
   }

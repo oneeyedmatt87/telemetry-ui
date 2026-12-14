@@ -11,11 +11,12 @@ services:
         restart: true
 
   api:
-    build:
+    image: orbit-telemetry-api
+    build: &api-build
       context: "${TELEMETRY_SERVICE_DIR:-../telemetry-service}"
     environment:
       TELEMETRY_SNAPSHOT_PATH: /data/store/telemetry.db
-      TELEMETRY_SAMPLE_PATH: "${TELEMETRY_SAMPLE_PATH-/app/samples/telemetry-100k.jsonl}"
+      TELEMETRY_SAMPLE_PATH: "${TELEMETRY_SAMPLE_PATH:-}"
       UVICORN_ROOT_PATH: /api
     volumes:
       - telemetry-data:/data
@@ -26,6 +27,25 @@ services:
       start_period: 5s
       retries: 10
     stop_grace_period: 30s
+
+  generate-sample:
+    image: orbit-telemetry-api
+    build: *api-build
+    profiles: [tools]
+    volumes:
+      - telemetry-data:/data
+    command:
+      - python
+      - -m
+      - scripts.seed_telemetry
+      - --output
+      - /data/store/telemetry-80k.jsonl
+      - --count
+      - "80000"
+      - --satellites
+      - "8"
+      - --span-days
+      - "91"
 
 volumes:
   telemetry-data:
