@@ -76,7 +76,7 @@ describe('telemetry dashboard', () => {
     const span = root.querySelector('#time-span')
     const start = root.querySelector('#time-start')
     const end = root.querySelector('#time-end')
-    expect([...span.options].map(({ value }) => value)).toEqual(['15m', '1h', '6h', '24h', '7d', 'custom'])
+    expect([...span.options].map(({ value }) => value)).toEqual(['15m', '1h', '6h', '24h', '7d', '30d', '90d', 'custom'])
     expect(span.value).toBe('7d')
     expect(Date.parse(start.value + 'Z')).toBe(Date.parse('2026-12-05T20:00:00Z'))
     expect(Date.parse(end.value + 'Z')).toBe(testNow)

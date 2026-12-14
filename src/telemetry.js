@@ -6,6 +6,8 @@ export const timeSpans = [
   { value: '6h', label: 'Past 6 hours', minutes: 6 * 60 },
   { value: '24h', label: 'Past 24 hours', minutes: 24 * 60 },
   { value: '7d', label: 'Past 7 days', minutes: 7 * 24 * 60 },
+  { value: '30d', label: 'Past 30 days', minutes: 30 * 24 * 60 },
+  { value: '90d', label: 'Past 90 days', minutes: 90 * 24 * 60 },
 ]
 
 export function statusLabel(status) {
