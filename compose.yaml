@@ -11,7 +11,7 @@ services:
         restart: true
 
   api:
-    build: ./backend
+    image: "${TELEMETRY_API_IMAGE:-ghcr.io/oneeyedmatt87/telemetry-service:v1.0.0}"
     environment:
       TELEMETRY_SNAPSHOT_PATH: /data/store/telemetry.db
       UVICORN_ROOT_PATH: /api

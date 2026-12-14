@@ -4,18 +4,22 @@ A Vue 3 dashboard for viewing, filtering, sorting, adding, and deleting satellit
 
 ## Quick start with Docker
 
-With Docker running and Docker Compose v2 installed, run this from the project folder.
+Install Docker with the Compose plugin and start Docker. Open a terminal in the `telemetry-ui` checkout, where `compose.yaml` is located. On first use, sign in to the GitHub Container Registry with a GitHub username and a classic personal access token with the `read:packages` scope. The account needs read access to the private backend image. [GitHub Container Registry documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
 
 ```bash
+docker info
+docker login ghcr.io
 docker compose up --build
 ```
 
-Open the [dashboard](http://127.0.0.1:8080) or [API docs](http://127.0.0.1:8080/api/docs). Compose builds both services from this checkout and serves them on the same local address. If port 8080 is in use, set `DASHBOARD_PORT=8081` in a local `.env` file and open port 8081.
+On Linux, if Docker reports permission denied for `/var/run/docker.sock`, use `sudo` for the Docker commands, including login, seeding, and stopping the stack. [Docker Engine post-installation guidance](https://docs.docker.com/engine/install/linux-postinstall/)
+
+Open the [dashboard](http://127.0.0.1:8080) or [API docs](http://127.0.0.1:8080/api/docs). Compose builds Vue from this checkout and pulls the versioned FastAPI image from GHCR. If port 8080 is in use, set `DASHBOARD_PORT=8081` in a local `.env` file and open port 8081.
 
 The API starts with an empty database. To add 12 recent sample readings, run this in a second terminal and refresh the dashboard.
 
 ```bash
-docker compose exec api python seed_demo.py
+docker compose exec api python -m scripts.seed_demo
 ```
 
 The seed command skips a database that already contains readings. Press Ctrl+C or run `docker compose stop` and wait for a clean shutdown. The API saves a SQLite snapshot to the `telemetry-data` volume and restores it on startup. A forced shutdown can lose readings added since the last snapshot.
@@ -40,7 +44,12 @@ VITE_TELEMETRY_API_URL=/api
 TELEMETRY_PROXY_TARGET=http://127.0.0.1:8000
 ```
 
-The Vite development and preview servers forward `/api` requests to the target. The Docker setup uses the bundled [FastAPI source](backend/README.md).
+The Vite development and preview servers forward `/api` requests to the target. To test a local backend build with Compose, build it from the companion checkout and point Compose at that tag.
+
+```bash
+docker build -t telemetry-service:local ../telemetry-service
+TELEMETRY_API_IMAGE=telemetry-service:local docker compose up --build
+```
 
 ## Behavior and assumptions
 
