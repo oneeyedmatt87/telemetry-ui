@@ -1,6 +1,6 @@
 # Satellite Telemetry Dashboard
 
-A Vue 3 dashboard for viewing, filtering, sorting, adding, and deleting satellite telemetry.
+A Vue 3 dashboard for viewing, filtering, sorting, adding, and deleting satellite telemetry. It runs with the [Satellite Telemetry API](https://github.com/oneeyedmatt87/telemetry-service) or with browser-based mock data.
 
 ## Quick start with Docker
 
@@ -27,25 +27,20 @@ A new data volume starts empty. Press Ctrl+C or run `docker compose stop` and wa
 
 ### Generate an optional Compose sample
 
+The sample helper requires `python3` on the host to update `.env`.
+
 ```bash
 ./scripts/generate-sample.sh
 ```
 
-This generates 80,000 readings from eight satellites over 91 days in the Compose data volume, then creates or updates `.env` with `TELEMETRY_SAMPLE_PATH` so the API can load the file on startup. If a nonempty sample file already exists, the helper reuses it. Run `docker compose up --build` after the helper to pass the setting to the API. The API shifts the sample timestamps so the most recent reading lands at startup. A snapshot with telemetry takes precedence; if the snapshot is empty, the configured sample is loaded.
+This generates 80,000 readings from eight satellites over 91 days in the Compose data volume, then creates or updates `.env` with `TELEMETRY_SAMPLE_PATH` so the API can load the file on startup. If a nonempty sample file already exists, the helper reuses it. Run `docker compose up -d --build` after the helper to apply the updated environment. The API loads the sample only when there are no restored readings and shifts the sample timestamps so the most recent reading lands at startup.
 
-### Generate a 30-day telemetry file
+### Five-minute walkthrough
 
-Run this command from the `telemetry-service` checkout with Python 3.12 or newer.
-
-```bash
-python3 -m scripts.seed_telemetry --output telemetry-30d-8scids.jsonl --count 2073600 --satellites 8 --interval-seconds 10
-```
-
-This writes about 255 MB of JSONL at 0.1 Hz per satellite, or one reading every ten seconds from each of eight satellites. The file is generated offline. To import it into the running Compose API, run the following from `telemetry-service`.
-
-```bash
-python3 -m scripts.seed_telemetry --input telemetry-30d-8scids.jsonl --base-url http://127.0.0.1:8080/api --batch-size 5000
-```
+1. On a fresh Compose setup, generate the sample above, then open the [dashboard](http://127.0.0.1:8080). The table opens on the past seven days.
+2. Pick a satellite in **Satellite IDs** and a status in **Health statuses**. Click the **Timestamp** column heading to change the sort order.
+3. Select **Clear filters**, then **Add entry**. Use a satellite ID such as `DEMO-01`, a current UTC timestamp, altitude `550` km, velocity `7.6` km/s, and status `healthy`.
+4. Search for `DEMO-01`, select the row's delete button, and confirm. The row should disappear.
 
 ## Run locally with mock data
 
@@ -74,7 +69,7 @@ The Vite development and preview servers forward `/api` requests to the target.
 - Satellite ID search matches case-insensitive substrings. The Satellite IDs and Health statuses menus accept one or more selections. A record must match any selected ID and any selected health status, as well as the search text. Empty selections include all values, and health status matching is case-insensitive.
 - The UTC time range defaults to the past seven days. Span presets cover 15 minutes, 1, 6, or 24 hours, and 7, 30, or 90 days. Choose a preset to fill the visible Start and Stop fields relative to now. Edit either field directly or open **Select datetime span**, choose a date, then choose a two-hour UTC shortcut or set the time manually. Setting the Stop time applies the completed range. Refresh advances a relative span and preserves a custom range. **Clear filters** restores the default span. Stop includes the full selected second.
 - The table displays 50 records per page. The bottom left shows the visible row range and total matches. Use the arrows or enter a page number and select **Go** at the bottom right. The companion service uses `GET /telemetry/dashboard` to filter and sort all records before returning a page, the full set of filter values, and the record counts. Pages use the same upper record ID until you select **Refresh**, choose a relative span, or add a record. Mock mode and servers that only implement the original endpoints page locally.
-- Timestamps are entered and displayed in UTC with millisecond precision in the table. The form sends ISO 8601 timestamps and requires positive, finite altitude in kilometers and velocity in kilometers per second. The form suggests Healthy, Warning, and Critical and accepts other nonempty statuses.
+- Timestamps are entered and displayed in UTC with millisecond precision in the table. The form sends ISO 8601 timestamps and requires positive, finite altitude in kilometers and velocity in kilometers per second. The API stores the supplied numbers without unit conversion. The form suggests Healthy, Warning, and Critical and accepts other nonempty statuses.
 - The table initially shows the newest records first. Timestamp, altitude, and velocity column controls toggle ascending and descending order. At narrow widths, rows stack vertically and the sorting controls sit above them.
 - Delete requests require confirmation. The dashboard surfaces request errors and offers retry for list failures.
 - Select Orbit Ground Station to choose Light, Dark, or System appearance. The browser saves the preference.
@@ -88,3 +83,17 @@ npm run build
 ```
 
 The tests cover combined filters, sorting, server pagination, form validation, record creation, delete confirmation, mock persistence, and retry behavior for failed list, add, and delete requests.
+
+## Generate a 30-day telemetry file
+
+Run this command from the `telemetry-service` checkout with Python 3.12 or newer.
+
+```bash
+python3 -m scripts.seed_telemetry --output telemetry-30d-8scids.jsonl --count 2073600 --satellites 8 --interval-seconds 10
+```
+
+This writes about 255 MB of JSONL at 0.1 Hz per satellite, or one reading every ten seconds from each of eight satellites. The file is generated offline. To import it into the running Compose API, run the following from `telemetry-service`.
+
+```bash
+python3 -m scripts.seed_telemetry --input telemetry-30d-8scids.jsonl --base-url http://127.0.0.1:8080/api --batch-size 5000
+```
