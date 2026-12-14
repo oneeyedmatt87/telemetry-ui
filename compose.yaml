@@ -11,9 +11,11 @@ services:
         restart: true
 
   api:
-    image: "${TELEMETRY_API_IMAGE:-ghcr.io/oneeyedmatt87/telemetry-service:v1.0.0}"
+    build:
+      context: "${TELEMETRY_SERVICE_DIR:-../telemetry-service}"
     environment:
       TELEMETRY_SNAPSHOT_PATH: /data/store/telemetry.db
+      TELEMETRY_SAMPLE_PATH: "${TELEMETRY_SAMPLE_PATH-/app/samples/telemetry-100k.jsonl}"
       UVICORN_ROOT_PATH: /api
     volumes:
       - telemetry-data:/data

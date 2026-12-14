@@ -4,25 +4,42 @@ A Vue 3 dashboard for viewing, filtering, sorting, adding, and deleting satellit
 
 ## Quick start with Docker
 
-Install Docker with the Compose plugin and start Docker. Open a terminal in the `telemetry-ui` checkout, where `compose.yaml` is located. On first use, sign in to the GitHub Container Registry with a GitHub username and a classic personal access token with the `read:packages` scope. The account needs read access to the private backend image. [GitHub Container Registry documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
+Install Docker with the Compose plugin and start Docker. Put the `telemetry-ui` and `telemetry-service` checkouts next to each other.
+
+```text
+projects/
+  telemetry-ui/
+  telemetry-service/
+```
+
+From the parent folder that contains both checkouts, open the UI folder and start the stack.
 
 ```bash
-docker info
-docker login ghcr.io
+cd telemetry-ui
 docker compose up --build
 ```
 
-On Linux, if Docker reports permission denied for `/var/run/docker.sock`, use `sudo` for the Docker commands, including login, seeding, and stopping the stack. [Docker Engine post-installation guidance](https://docs.docker.com/engine/install/linux-postinstall/)
+On Linux, if Docker reports permission denied for `/var/run/docker.sock`, use `sudo docker compose up --build`. Use the same `sudo` prefix for the seed and stop commands. [Docker Engine post-installation guidance](https://docs.docker.com/engine/install/linux-postinstall/)
 
-Open the [dashboard](http://127.0.0.1:8080) or [API docs](http://127.0.0.1:8080/api/docs). Compose builds Vue from this checkout and pulls the versioned FastAPI image from GHCR. If port 8080 is in use, set `DASHBOARD_PORT=8081` in a local `.env` file and open port 8081.
+Open the [dashboard](http://127.0.0.1:8080) or [API docs](http://127.0.0.1:8080/api/docs). The build reads the Dockerfile and source from each checkout. If the backend checkout is elsewhere, set `TELEMETRY_SERVICE_DIR` to its path in a local `.env` file. Set `DASHBOARD_PORT=8081` in the same file if port 8080 is in use.
 
-The API starts with an empty database. To add 12 recent sample readings, run this in a second terminal and refresh the dashboard.
+On the first start with a new data volume, the API loads 100,000 sample readings from eight satellites over a three-month span. It shifts the timestamps together so the most recent reading lands at startup. To start an empty instance, set `TELEMETRY_SAMPLE_PATH=` in `.env` before first startup.
+
+Press Ctrl+C or run `docker compose stop` and wait for a clean shutdown. The API saves a SQLite snapshot to the `telemetry-data` volume and restores it in preference to the sample on startup. A forced shutdown can lose readings added since the last snapshot.
+
+### Generate a 30-day telemetry file
+
+Run this command from the `telemetry-service` checkout with Python 3.12 or newer.
 
 ```bash
-docker compose exec api python -m scripts.seed_demo
+python3 -m scripts.seed_telemetry --output telemetry-30d-8scids.jsonl --count 2073600 --satellites 8 --interval-seconds 10
 ```
 
-The seed command skips a database that already contains readings. Press Ctrl+C or run `docker compose stop` and wait for a clean shutdown. The API saves a SQLite snapshot to the `telemetry-data` volume and restores it on startup. A forced shutdown can lose readings added since the last snapshot.
+This writes about 255 MB of JSONL at 0.1 Hz per satellite, or one reading every ten seconds from each of eight satellites. The file is generated offline. To import it into the running Compose API, run the following from `telemetry-service`.
+
+```bash
+python3 -m scripts.seed_telemetry --input telemetry-30d-8scids.jsonl --base-url http://127.0.0.1:8080/api --batch-size 5000
+```
 
 ## Run locally with mock data
 
@@ -44,12 +61,7 @@ VITE_TELEMETRY_API_URL=/api
 TELEMETRY_PROXY_TARGET=http://127.0.0.1:8000
 ```
 
-The Vite development and preview servers forward `/api` requests to the target. To test a local backend build with Compose, build it from the companion checkout and point Compose at that tag.
-
-```bash
-docker build -t telemetry-service:local ../telemetry-service
-TELEMETRY_API_IMAGE=telemetry-service:local docker compose up --build
-```
+The Vite development and preview servers forward `/api` requests to the target.
 
 ## Behavior and assumptions
 
